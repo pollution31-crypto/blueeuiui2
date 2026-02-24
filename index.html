@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>010 슬롯 UI (가로형)</title>
+<style>
+  :root{
+    --bg:#000;
+    --fg:#fff;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--fg);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+  .wrap{
+    width:min(1200px, 100%);
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+    align-items:center;
+  }
+  .preview{
+    font-variant-numeric: tabular-nums;
+    letter-spacing:2px;
+    font-size:32px;
+    border:2px solid var(--fg);
+    padding:10px 14px;
+    width:fit-content;
+  }
+
+  /* 한 줄 레이아웃 */
+  .line{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex-wrap:nowrap; /* 한 줄 유지 */
+  }
+  .prefix{
+    font-size:36px;
+    font-weight:800;
+    letter-spacing:2px;
+    padding:10px 12px;
+    border:2px solid var(--fg);
+  }
+  .dash{
+    font-size:34px;
+    font-weight:800;
+    opacity:1;
+    padding:0 2px;
+  }
+
+  /* 자리 = 숫자칸 + 버튼이 가로로 붙음 */
+  .slot{
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .box{
+    width:64px;
+    height:64px;
+    border:2px solid var(--fg);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:36px;
+    font-weight:900;
+    font-variant-numeric: tabular-nums;
+  }
+  .btn{
+    height:64px;
+    padding:0 12px;
+    border:2px solid var(--fg);
+    background:var(--fg);
+    color:var(--bg);
+    cursor:pointer;
+    font-weight:800;
+  }
+  .btn:hover{opacity:.85}
+  .locked .btn{
+    background:var(--bg);
+    color:var(--fg);
+  }
+
+  .controls{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    justify-content:center;
+  }
+  .controls .btn{
+    height:auto;
+    padding:10px 14px;
+  }
+
+  /* 작은 화면에서는 줄바꿈 허용(원하면 그대로 유지 가능) */
+  @media (max-width: 980px){
+    .line{flex-wrap:wrap}
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="preview" id="preview">010-XXXX-XXXX</div>
+
+    <div class="line" id="line">
+      <div class="prefix">010</div>
+      <div class="dash">-</div>
+
+      <!-- 1~4 -->
+      <div class="slot" data-i="0"></div>
+      <div class="slot" data-i="1"></div>
+      <div class="slot" data-i="2"></div>
+      <div class="slot" data-i="3"></div>
+
+      <div class="dash">-</div>
+
+      <!-- 5~8 -->
+      <div class="slot" data-i="4"></div>
+      <div class="slot" data-i="5"></div>
+      <div class="slot" data-i="6"></div>
+      <div class="slot" data-i="7"></div>
+    </div>
+
+    <div class="controls">
+      <button class="btn" id="stopAll">전체 멈춤</button>
+      <button class="btn" id="spinUnlocked">굴리기(미결정만)</button>
+      <button class="btn" id="reset">리셋</button>
+    </div>
+  </div>
+
+<script>
+  const preview = document.getElementById("preview");
+  const slotHolders = [...document.querySelectorAll(".slot[data-i]")];
+
+  const ROLL_MS = 60;
+  const slots = []; // {holder, box, btn, value, locked, timer}
+
+  function updatePreview(){
+    const vals = slots.map(s => s.value);
+    const left  = vals.slice(0,4).join("");
+    const right = vals.slice(4,8).join("");
+    preview.textContent = `010-${left}-${right}`;
+  }
+
+  function stopRolling(s){
+    if(s.timer){
+      clearInterval(s.timer);
+      s.timer = null;
+    }
+  }
+
+  function startRolling(s){
+    if(s.locked) return;
+    stopRolling(s);
+    s.timer = setInterval(() => {
+      const n = Math.floor(Math.random()*10);
+      s.value = String(n);
+      s.box.textContent = s.value;
+      updatePreview();
+    }, ROLL_MS);
+  }
+
+  function setLockedUI(s){
+    s.holder.classList.toggle("locked", s.locked);
+    s.btn.textContent = s.locked ? "해제" : "멈춤";
+  }
+
+  function toggleLock(s){
+    if(!s.locked){
+      s.locked = true;
+      stopRolling(s);
+      if(s.value === "X") s.value = String(Math.floor(Math.random()*10));
+      s.box.textContent = s.value;
+    } else {
+      s.locked = false;
+      startRolling(s);
+    }
+    setLockedUI(s);
+    updatePreview();
+  }
+
+  // 초기 렌더
+  slotHolders.forEach((holder, i) => {
+    const box = document.createElement("div");
+    box.className = "box";
+    box.textContent = "X";
+
+    const btn = document.createElement("button");
+    btn.className = "btn";
+    btn.textContent = "멈춤";
+
+    holder.appendChild(box);
+    holder.appendChild(btn);
+
+    const s = { holder, box, btn, value:"X", locked:false, timer:null };
+    btn.addEventListener("click", () => toggleLock(s));
+    slots.push(s);
+  });
+
+  // 컨트롤 버튼
+  document.getElementById("stopAll").addEventListener("click", () => {
+    slots.forEach(s => { if(!s.locked) toggleLock(s); });
+  });
+  document.getElementById("spinUnlocked").addEventListener("click", () => {
+    slots.forEach(s => { if(!s.locked) startRolling(s); });
+  });
+  document.getElementById("reset").addEventListener("click", () => {
+    slots.forEach(s => {
+      s.locked = false;
+      s.value = "X";
+      s.box.textContent = "X";
+      stopRolling(s);
+      setLockedUI(s);
+    });
+    updatePreview();
+    slots.forEach(s => startRolling(s));
+  });
+
+  // 시작
+  updatePreview();
+  slots.forEach(s => startRolling(s));
+</script>
+</body>
+</html>
